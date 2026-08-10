@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <!--
+      Defines the popup's text encoding.
+
+      Keep this file saved as UTF-8 in your code editor so symbols and text
+      display correctly.
+    -->
+    <meta charset="UTF-8" />
+
+    <!--
+      Keeps the popup layout consistent across different display scales.
+    -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    />
+
+    <title>67 Detector</title>
+
+    <!--
+      Styles only the extension popup.
+
+      Webpage highlight styling remains in the separate styles.css file.
+    -->
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+
+  <body>
+    <main class="popup">
+      <!--
+        Header containing the extension name, current status, and global
+        enable or disable toggle.
+      -->
+      <header class="popup__header">
+        <div>
+          <h1 class="popup__title">67 Detector</h1>
+
+          <p
+            class="popup__status"
+            id="status-text"
+          >
+            Checking this page...
+          </p>
+        </div>
+
+        <!--
+          Global enable or disable control.
+
+          The checkbox stores the real state. popup.css styles it as a
+          switch while keeping it usable with keyboards and screen readers.
+        -->
+        <label
+          class="toggle"
+          for="enabled-toggle"
+          title="Enable or disable 67 Detector"
+        >
+          <input
+            class="toggle__input"
+            id="enabled-toggle"
+            type="checkbox"
+            aria-label="Enable 67 Detector"
+          />
+
+          <span
+            class="toggle__track"
+            aria-hidden="true"
+          >
+            <span class="toggle__thumb"></span>
+          </span>
+        </label>
+      </header>
+
+      <!--
+        Displays statistics for:
+        1. Matches currently highlighted on this webpage.
+        2. All detections recorded over the extension's lifetime.
+
+        The starting values use plain ASCII zeroes to avoid encoding issues.
+      -->
+      <section
+        class="statistics"
+        aria-label="Detection statistics"
+      >
+        <div class="statistic">
+          <span
+            class="statistic__count"
+            id="match-count"
+          >
+            0
+          </span>
+
+          <span
+            class="statistic__label"
+            id="match-count-label"
+          >
+            matches on this page
+          </span>
+        </div>
+
+        <!-- Visual divider between the two statistics. -->
+        <div
+          class="statistics__divider"
+          aria-hidden="true"
+        ></div>
+
+        <div class="statistic">
+          <span
+            class="statistic__count"
+            id="lifetime-match-count"
+          >
+            0
+          </span>
+
+          <span class="statistic__label">
+            lifetime detections
+          </span>
+        </div>
+      </section>
+
+      <!--
+        Main popup actions.
+
+        The per-site button text is replaced by popup.js with the current
+        hostname, such as "Disable on example.com".
+      -->
+      <div class="popup__actions">
+        <button
+          class="action-button action-button--primary"
+          id="rescan-button"
+          type="button"
+        >
+          Rescan page
+        </button>
+
+        <button
+          class="action-button action-button--secondary"
+          id="site-toggle-button"
+          type="button"
+        >
+          Disable on this site
+        </button>
+      </div>
+
+      <!--
+        Displays success, loading, and error messages.
+
+        aria-live allows screen readers to announce updates when the text
+        changes.
+      -->
+      <p
+        class="popup__message"
+        id="message-text"
+        role="status"
+        aria-live="polite"
+      ></p>
+    </main>
+
+    <!--
+      Chrome extension popup behavior must live in a separate local script.
+    -->
+    <script src="popup.js"></script>
+  </body>
+</html>

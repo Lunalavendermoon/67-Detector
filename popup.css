@@ -1,0 +1,229 @@
+/*
+ * 67 Detector — Popup Styles
+ *
+ * Styles the toolbar popup only.
+ */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  width: 300px;
+  margin: 0;
+  font-family:
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  color: #202124;
+  background: #ffffff;
+}
+
+button {
+  font: inherit;
+}
+
+.popup {
+  padding: 18px;
+}
+
+/*
+ * Header containing the extension title and global toggle.
+ */
+.popup__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.popup__title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.popup__status {
+  margin: 6px 0 0;
+  color: #5f6368;
+  font-size: 13px;
+}
+
+/*
+ * Current-page and lifetime statistics card.
+ */
+.statistics {
+  display: grid;
+  grid-template-columns: 1fr 1px 1fr;
+  align-items: stretch;
+  padding: 18px 10px;
+  margin-bottom: 14px;
+  border: 1px solid #dadce0;
+  border-radius: 10px;
+  background: #f8f9fa;
+}
+
+/*
+ * One statistic and its descriptive label.
+ */
+.statistic {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  text-align: center;
+}
+
+.statistic__count {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  text-overflow: ellipsis;
+}
+
+.statistic__label {
+  margin-top: 8px;
+  color: #5f6368;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+/*
+ * Separates current-page and lifetime statistics.
+ */
+.statistics__divider {
+  width: 1px;
+  background: #dadce0;
+}
+
+/*
+ * Groups the rescan and per-site controls.
+ */
+.popup__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.action-button {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.action-button:focus-visible {
+  outline: 3px solid rgba(26, 115, 232, 0.35);
+  outline-offset: 2px;
+}
+
+.action-button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+/*
+ * Primary action used for rescanning.
+ */
+.action-button--primary {
+  border: 0;
+  color: #202124;
+  background: #ffe34f;
+}
+
+.action-button--primary:hover:not(:disabled) {
+  background: #ffdc1f;
+}
+
+/*
+ * Secondary action used for the website preference.
+ */
+.action-button--secondary {
+  border: 1px solid #dadce0;
+  color: #3c4043;
+  background: #ffffff;
+}
+
+.action-button--secondary:hover:not(:disabled) {
+  background: #f1f3f4;
+}
+
+/*
+ * Informational and error messages.
+ */
+.popup__message {
+  min-height: 18px;
+  margin: 10px 0 0;
+  color: #5f6368;
+  font-size: 12px;
+  text-align: center;
+}
+
+.popup__message--error {
+  color: #b3261e;
+}
+
+/*
+ * Global enable/disable switch.
+ */
+.toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.toggle__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.toggle__track {
+  position: relative;
+  display: inline-block;
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+  background: #bdc1c6;
+  transition: background 150ms ease;
+}
+
+.toggle__thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 150ms ease;
+}
+
+.toggle__input:checked + .toggle__track {
+  background: #fbbc04;
+}
+
+.toggle__input:checked + .toggle__track .toggle__thumb {
+  transform: translateX(18px);
+}
+
+.toggle__input:focus-visible + .toggle__track {
+  outline: 3px solid rgba(26, 115, 232, 0.35);
+  outline-offset: 2px;
+}
+
+.toggle__input:disabled + .toggle__track {
+  cursor: default;
+  opacity: 0.5;
+}
