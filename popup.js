@@ -20,16 +20,10 @@ const MESSAGE_TYPES = {
   RESCAN_PAGE: "RESCAN_PAGE"
 };
 
-/*
- * Values read directly from chrome.storage.local.
- */
 const STORAGE_KEYS = {
   LIFETIME_MATCH_COUNT: "lifetimeMatchCount"
 };
 
-/*
- * Popup interface elements.
- */
 const matchCountElement =
   document.querySelector("#match-count");
 
@@ -119,9 +113,6 @@ function displayLifetimeMatchCount(
 
 /*
  * Reads the persistent lifetime count from extension storage.
- *
- * The lifetime count is extension-wide rather than tied to the active tab,
- * so the popup can read it directly from chrome.storage.local.
  */
 async function loadLifetimeMatchCount() {
   const storedData = await chrome.storage.local.get(
@@ -153,9 +144,6 @@ function displayDetectorStatus(status) {
   enabledToggle.checked = status.isGloballyEnabled;
   displayMatchCount(status.matchCount);
 
-  /*
-   * Explain why detection is or is not active.
-   */
   if (!status.isGloballyEnabled) {
     statusTextElement.textContent =
       "Detection is turned off";
@@ -167,14 +155,8 @@ function displayDetectorStatus(status) {
       "Active on this page";
   }
 
-  /*
-   * Rescanning is useful only while detection is actively running.
-   */
   rescanButton.disabled = !status.isActive;
 
-  /*
-   * Configure the per-site button.
-   */
   siteToggleButton.disabled =
     !status.canDisableSite;
 
@@ -224,9 +206,6 @@ function setControlsBusy(isBusy) {
     return;
   }
 
-  /*
-   * Restore state-specific button availability after the operation.
-   */
   if (currentStatus) {
     displayDetectorStatus(currentStatus);
   }
@@ -268,10 +247,6 @@ async function loadCurrentStatus() {
       "Try refreshing the page. Chrome internal pages are not supported."
     );
 
-    /*
-     * This is usually an expected restricted-page condition, so it is
-     * informational rather than a Chrome extension error.
-     */
     console.info(
       "67 Detector is unavailable on this tab:",
       error.message
@@ -447,9 +422,6 @@ rescanButton.addEventListener(
 
 /*
  * Updates the open popup when background.js changes the lifetime total.
- *
- * This allows the number to refresh immediately if dynamic content is
- * detected while the popup remains open.
  */
 chrome.storage.onChanged.addListener(
   (changes, storageAreaName) => {

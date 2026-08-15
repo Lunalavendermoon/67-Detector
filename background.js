@@ -42,9 +42,6 @@ async function addLifetimeMatches(numberOfMatches) {
   const safeMatchCount =
     Math.floor(Number(numberOfMatches));
 
-  /*
-   * Ignore invalid or non-positive values.
-   */
   if (
     !Number.isFinite(safeMatchCount) ||
     safeMatchCount <= 0
@@ -103,29 +100,16 @@ async function ensureDetectorIsRunning(tabId) {
     return;
   }
 
-  /*
-   * Check whether content.js is already present.
-   */
   try {
     await chrome.tabs.sendMessage(tabId, {
       type: MESSAGE_TYPES.GET_STATUS
     });
 
-    /*
-     * A response means the detector is already running.
-     * Do not inject a second copy.
-     */
     return;
   } catch {
-    /*
-     * No receiver exists, so we'll try to inject the detector.
-     */
   }
 
   try {
-    /*
-     * Add the extension's highlight styling.
-     */
     await chrome.scripting.insertCSS({
       target: {
         tabId
@@ -133,9 +117,6 @@ async function ensureDetectorIsRunning(tabId) {
       files: ["styles.css"]
     });
 
-    /*
-     * Start the detector itself.
-     */
     await chrome.scripting.executeScript({
       target: {
         tabId
@@ -143,16 +124,6 @@ async function ensureDetectorIsRunning(tabId) {
       files: ["content.js"]
     });
   } catch {
-    /*
-     * Some pages cannot be accessed by Chrome extensions.
-     *
-     * Examples include:
-     * - chrome:// pages
-     * - the Chrome Web Store
-     * - other protected browser pages
-     *
-     * This is expected, so we silently ignore these failures.
-     */
   }
 }
 
@@ -189,8 +160,6 @@ async function initializeActiveTab() {
 
 /*
  * When Chrome starts, initialize ONLY the currently active tab.
- *
- * We deliberately do not scan every restored tab.
  */
 chrome.runtime.onStartup.addListener(() => {
   initializeActiveTab();
@@ -242,10 +211,6 @@ chrome.runtime.onMessage.addListener(
       return;
     }
 
-    /*
-     * Queue this update behind any lifetime-count update
-     * already in progress.
-     */
     lifetimeUpdateQueue =
       lifetimeUpdateQueue
         .then(() => {
@@ -273,10 +238,6 @@ chrome.runtime.onMessage.addListener(
           });
         });
 
-    /*
-     * Keep the message channel open while the asynchronous
-     * storage operation finishes.
-     */
     return true;
   }
 );
