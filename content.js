@@ -5,7 +5,7 @@
  *
  * Responsibilities:
  *
- * 1. Highlight every occurrence of the consecutive characters "67".
+ * 1. Highlight supported appearances of 67 without rewriting webpage text.
  * 2. Detect text present when the page first loads.
  * 3. Detect text added later by dynamic webpages.
  * 4. Track the match count independently for this tab.
@@ -22,7 +22,31 @@
   globalThis.__SIXTY_SEVEN_DETECTOR_LOADED__ = true;
 
 
+  /*
+   * Legacy class used only to clean up <mark> elements created by older
+   * versions of 67 Detector. The current renderer does not modify the DOM.
+   */
   const HIGHLIGHT_CLASS = "sixty-seven-highlight";
+
+  /*
+   * Name used by the CSS Custom Highlight API.
+   *
+   * Matches are represented as Range objects registered with CSS.highlights,
+   * so the webpage keeps ownership of its original text nodes.
+   */
+  const HIGHLIGHT_NAME = "sixty-seven-detector";
+
+  /*
+   * The active collection of highlight ranges. Re-created whenever all
+   * highlights are cleared.
+   */
+  let textHighlights = null;
+
+  /*
+   * Tracks which Range objects belong to each text node so a dynamic webpage
+   * can update one text node without forcing us to rewrite or replace it.
+   */
+  const rangesByTextNode = new WeakMap();
 
   const DETECTION_PATTERN = /67|6-7|6\/7|6\.7|6\+7|6\^7|6 7|6_7|6:7|6\\7|6,7|6%7|six seven|six-seven|sixseven|sixty seven|sixty-seven|sixtyseven|六七|六 七|june 7/gi;
 
@@ -41,7 +65,7 @@
     RESCAN_PAGE: "RESCAN_PAGE",
 
     /*
-    * Sent to background.js whenever genuinely new matches are found.
+    * Sent to background.js whenever new matches are found.
     */
     ADD_LIFETIME_MATCHES: "ADD_LIFETIME_MATCHES"
   };
@@ -67,7 +91,7 @@
   let isDetectionActive = false;
 
   /*
-  * Number of highlights currently present in this tab.
+  * Number of active detection ranges currently present in this tab.
   */
   let currentPageMatchCount = 0;
 
@@ -102,12 +126,6 @@
 
   /*
   * Returns the hostname used for per-site settings.
-  *
-  * Examples:
-  *
-  * https://www.youtube.com/watch?v=... -> "www.youtube.com"
-  * https://docs.google.com/document/... -> "docs.google.com"
-  *
   * Local file pages and some special URLs do not have a hostname.
   */
   function getCurrentHostname() {
@@ -116,8 +134,7 @@
 
   /*
   * Returns whether the current page supports a per-site preference.
-  *
-  * We limit this feature to normal HTTP and HTTPS websites.
+  * Limited to normal HTTP and HTTPS websites.
   */
   function canDisableCurrentSite() {
     const protocolIsSupported =
@@ -253,13 +270,6 @@
         );
       }
     } catch (error) {
-      /*
-      * Reloading or updating the extension invalidates content scripts
-      * that were injected by the previous extension instance.
-      *
-      * Those scripts remain in already-open webpages until the page itself
-      * is reloaded, so Chrome may reject extension API calls from them.
-      */
       if ( error instanceof Error && error.message.includes("Extension context invalidated")) {
         return;
       }
@@ -271,90 +281,101 @@
   }
 
   /*
-  * Replaces one matching text node with ordinary text pieces and
-  * highlighted <mark> elements.
+  * Returns whether this browser supports the CSS Custom Highlight API.
+  */
+  function supportsCustomHighlights() {
+    return Boolean(
+      globalThis.CSS?.highlights &&
+      typeof globalThis.Highlight === "function"
+    );
+  }
+
+  /*
+  * Ensures named CSS highlight collection exists.
+  */
+  function ensureHighlightCollection() {
+    if (!supportsCustomHighlights()) {
+      return null;
+    }
+
+    if (!textHighlights) {
+      textHighlights = new Highlight();
+      CSS.highlights.set(HIGHLIGHT_NAME, textHighlights);
+    }
+
+    return textHighlights;
+  }
+
+  /*
+  * Removes all registered ranges belonging to one text node.
   *
-  * The original text of each match is preserved exactly.
-  * Returns the number of highlights created.
+  * This is used before rescanning a text node whose contents changed. The
+  * underlying webpage node is never removed, split, wrapped, or replaced.
+  */
+  function clearHighlightsForTextNode(textNode) {
+    const nodeRanges = rangesByTextNode.get(textNode);
+
+    if (!nodeRanges) {
+      return;
+    }
+
+    if (textHighlights) {
+      for (const range of nodeRanges) {
+        textHighlights.delete(range);
+      }
+    }
+
+    rangesByTextNode.delete(textNode);
+  }
+
+  /*
+  * Finds every supported match inside one text node and registers a Range for
+  * each one with the CSS Custom Highlight API.
+  * Returns the number of highlight ranges created.
   */
   function highlightTextNode(textNode) {
     const text = textNode.nodeValue;
+    const highlightCollection = ensureHighlightCollection();
 
-    if (!text) {
+    if (!text || !highlightCollection) {
       return 0;
     }
+
+    clearHighlightsForTextNode(textNode);
 
     DETECTION_PATTERN.lastIndex = 0;
 
-    const fragment = document.createDocumentFragment();
-
-    let currentIndex = 0;
-    let numberOfMatches = 0;
+    const nodeRanges = [];
     let match;
 
-    /*
-    * exec() gives both:
-    * - The exact text that matched
-    * - The index where the match begins
-    */
     while ((match = DETECTION_PATTERN.exec(text)) !== null) {
       const matchedText = match[0];
-      const matchIndex = match.index;
+      const matchStart = match.index;
+      const matchEnd = matchStart + matchedText.length;
 
-      if (matchIndex > currentIndex) {
-        const textBeforeMatch = text.slice(
-          currentIndex,
-          matchIndex
-        );
+      const range = new Range();
+      range.setStart(textNode, matchStart);
+      range.setEnd(textNode, matchEnd);
 
-        fragment.appendChild(
-          document.createTextNode(textBeforeMatch)
-        );
+      highlightCollection.add(range);
+      nodeRanges.push(range);
+
+      if (matchedText.length === 0) {
+        DETECTION_PATTERN.lastIndex += 1;
       }
-
-      /*
-      * Highlight the exact wording that appeared on the webpage.
-      */
-      const highlight = document.createElement("mark");
-
-      highlight.className = HIGHLIGHT_CLASS;
-      highlight.textContent = matchedText;
-
-      fragment.appendChild(highlight);
-
-      numberOfMatches += 1;
-
-      currentIndex = matchIndex + matchedText.length;
     }
 
-    if (numberOfMatches === 0) {
-      return 0;
+    if (nodeRanges.length > 0) {
+      rangesByTextNode.set(textNode, nodeRanges);
     }
 
-    if (currentIndex < text.length) {
-      const remainingText = text.slice(currentIndex);
-
-      fragment.appendChild(
-        document.createTextNode(remainingText)
-      );
-    }
-
-    textNode.replaceWith(fragment);
-
-    return numberOfMatches;
+    return nodeRanges.length;
   }
 
   /*
   * Scans one supplied node and all searchable text inside it.
   *
-  * The root may be:
-  *
-  * - The full document body
-  * - A newly added element
-  * - A newly added text node
-  * - A document fragment
-  *
-  * Returns the number of highlights created.
+  * The scan creates CSS highlight ranges only; it never rewrites page markup.
   */
   function scanNode(root) {
     if (!isDetectionActive || !root) {
@@ -362,16 +383,18 @@
     }
 
     if (root.nodeType === Node.TEXT_NODE) {
+      /*
+      * If this is a previously scanned node that changed and no longer matches,
+      * make sure its old ranges are removed.
+      */
       if (!shouldProcessTextNode(root)) {
+        clearHighlightsForTextNode(root);
         return 0;
       }
 
       return highlightTextNode(root);
     }
 
-    /*
-    * Ignore nodes that cannot contain normal webpage text.
-    */
     if (
       root.nodeType !== Node.ELEMENT_NODE &&
       root.nodeType !== Node.DOCUMENT_FRAGMENT_NODE
@@ -395,44 +418,69 @@
       }
     );
 
-    /*
-    * Gather nodes before modifying them so TreeWalker traversal is not
-    * disrupted by DOM changes.
-    */
-    const matchingNodes = [];
+    let matchesFound = 0;
     let currentNode;
 
     while ((currentNode = walker.nextNode())) {
-      matchingNodes.push(currentNode);
-    }
-
-    let matchesFound = 0;
-
-    for (const textNode of matchingNodes) {
-      matchesFound += highlightTextNode(textNode);
+      matchesFound += highlightTextNode(currentNode);
     }
 
     return matchesFound;
   }
 
   /*
-  * Removes every highlight created by 67 Detector.
+  * Removes highlight ranges associated with a removed DOM subtree.
   *
-  * Each <mark> is replaced with its original text so disabling the
-  * extension leaves the webpage visually unchanged.
+  * Ranges themselves do not alter the DOM, but removing them from our
+  * collection keeps current-page counts accurate after dynamic UI changes.
   */
-  function removeAllHighlights() {
-    const highlights = Array.from(
-      document.querySelectorAll(
-        `.${HIGHLIGHT_CLASS}`
-      )
+  function clearHighlightsInSubtree(root) {
+    if (!root) {
+      return;
+    }
+
+    if (root.nodeType === Node.TEXT_NODE) {
+      clearHighlightsForTextNode(root);
+      return;
+    }
+
+    if (
+      root.nodeType !== Node.ELEMENT_NODE &&
+      root.nodeType !== Node.DOCUMENT_FRAGMENT_NODE
+    ) {
+      return;
+    }
+
+    const walker = document.createTreeWalker(
+      root,
+      NodeFilter.SHOW_TEXT
     );
 
-    for (const highlight of highlights) {
-      /*
-      * The element may already have been removed by the webpage while
-      * we were processing another highlight.
-      */
+    let currentNode;
+
+    while ((currentNode = walker.nextNode())) {
+      clearHighlightsForTextNode(currentNode);
+    }
+  }
+
+  /*
+  * Clears every current CSS highlight without changing webpage text.
+  *
+  * The legacy <mark> cleanup remains temporarily so a page upgraded from an
+  * older content script can be restored before the new renderer takes over.
+  */
+  function removeAllHighlights() {
+    if (supportsCustomHighlights()) {
+      CSS.highlights.delete(HIGHLIGHT_NAME);
+    }
+
+    textHighlights = null;
+
+    const legacyHighlights = Array.from(
+      document.querySelectorAll(`.${HIGHLIGHT_CLASS}`)
+    );
+
+    for (const highlight of legacyHighlights) {
       if (!highlight.isConnected) {
         continue;
       }
@@ -443,26 +491,15 @@
         continue;
       }
 
-      const textNode =
-        document.createTextNode(
-          highlight.textContent ?? ""
-        );
-
       parent.replaceChild(
-        textNode,
+        document.createTextNode(highlight.textContent ?? ""),
         highlight
       );
 
-      /*
-      * Merge neighboring text nodes created by removing <mark>s.
-      */
       parent.normalize();
     }
   }
 
-  /*
-  * Stops observing newly inserted content.
-  */
   function stopDynamicContentObserver() {
     if (!dynamicContentObserver) {
       return;
@@ -474,18 +511,13 @@
 
   /*
   * Recalculates the number of highlights that currently exist on the page.
-  *
-  * This is more reliable than only adding newly inserted matches because
-  * dynamic websites may also remove or replace existing content.
   */
   function reconcilePageMatchCount() {
     if (!isDetectionActive) {
       return;
     }
 
-    const actualMatchCount = document.querySelectorAll(
-      `.${HIGHLIGHT_CLASS}`
-    ).length;
+    const actualMatchCount = textHighlights?.size ?? 0;
 
     currentPageMatchCount = actualMatchCount;
 
@@ -528,7 +560,7 @@
   * The observer remains alive even while detection is disabled.
   *
   * When disabled, it performs no scanning. Keeping it alive is useful
-  * for highly dynamic single-page applications such as Discord.
+  * for highly dynamic single-page applications.
   */
   function startDynamicContentObserver() {
     if (
@@ -542,14 +574,35 @@
     dynamicContentObserver = new MutationObserver(
       (mutationRecords) => {
         for (const mutation of mutationRecords) {
-          for (const addedNode of mutation.addedNodes) {
-            if (
-              addedNode instanceof Element &&
-              addedNode.classList.contains(HIGHLIGHT_CLASS)
-            ) {
-              continue;
-            }
+          /*
+          * If a text node changes, scan only that node rather than rescanning
+          * the entire page. This avoids overwriting any other text nodes that
+          * may have been modified by the webpage.
+          */
+          if (
+            mutation.type === "characterData" &&
+            mutation.target.nodeType === Node.TEXT_NODE
+          ) {
+            scanNode(mutation.target);
+            continue;
+          }
 
+          if (mutation.type !== "childList") {
+            continue;
+          }
+
+          /*
+          * Remove ranges that belonged to content the webpage discarded.
+          */
+          for (const removedNode of mutation.removedNodes) {
+            clearHighlightsInSubtree(removedNode);
+          }
+
+          /*
+          * Scan only newly inserted content rather than rescanning the entire
+          * page for every DOM update.
+          */
+          for (const addedNode of mutation.addedNodes) {
             scanNode(addedNode);
           }
         }
@@ -560,6 +613,7 @@
 
     dynamicContentObserver.observe(document.body, {
       childList: true,
+      characterData: true,
       subtree: true
     });
   }
@@ -602,8 +656,7 @@
 
   /*
   * Applies the combination of global and per-site settings.
-  *
-  * This central function is called whenever either setting changes.
+  * Called whenever either setting changes.
   */
   function applyEffectiveDetectionState() {
     return shouldDetectionBeActive()
@@ -780,7 +833,6 @@
 
   /*
   * Reacts when settings are changed from another tab.
-  *
   * This ensures all open pages update without requiring a refresh.
   */
   chrome.storage.onChanged.addListener(
@@ -835,8 +887,7 @@
       );
     } catch (error) {
       /*
-      * Fall back to enabled with no disabled sites if storage cannot
-      * be read.
+      * Fall back to enabled with no disabled sites if storage cannot be read.
       */
       console.error(
         "67 Detector could not load its saved settings:",

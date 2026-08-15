@@ -1,5 +1,14 @@
 /*
- * Standard 67 Detector highlight.
+ * 67 Detector highlight rendered through the CSS Custom Highlight API.
+ */
+::highlight(sixty-seven-detector) {
+  background-color: #ffe45c;
+}
+
+/*
+ * Legacy style kept temporarily for pages that may still contain <mark>
+ * elements created by an older injected content script. New code does not
+ * create this class.
  */
 .sixty-seven-highlight {
   background-color: #ffe45c;
