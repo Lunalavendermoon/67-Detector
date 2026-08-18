@@ -50,7 +50,7 @@ Written English forms are matched case-insensitively.
 
 67 Detector will be available through the **Chrome Web Store**.
 
-**[Chrome Web Store link coming soon]**
+**https://chromewebstore.google.com/detail/67%20Detector/fgnfpagkbolnjjaamokdpegcogipahlm**
 
 ## How It Works
 
